@@ -1,7 +1,13 @@
 /* socle/push.js : notifications push (module « push »).
    L'abonnement de l'appareil va dans commun_push_abonnements, les réglages des rappels dans commun_rappels.
-   La fonction Supabase « push », appelée toutes les 15 minutes, envoie les rappels dus. */
-import { sb, ID, CONFIG, fuseau, echapper, icone } from './base.js';
+   La fonction Supabase « push », appelée toutes les 15 minutes, envoie les rappels dus.
+
+   Depuis le socle 1.1, une page peut aussi (ctx.rappels) :
+     ctx.rappels.fait('soir')                  // le rappel « soir » ne partira pas aujourd'hui (c'est déjà fait)
+     ctx.rappels.fait('resume', '2027-01-24')  // … ni jusqu'à cette date incluse
+     ctx.rappels.periode('2027-01-18', '2027-03-26')   // rappels de l'appli envoyés seulement entre ces dates (null = sans limite)
+   Sans réseau, ces appels ne font rien (le rappel partira simplement comme avant). */
+import { sb, ID, CONFIG, fuseau, echapper, icone, local, jourLocal } from './base.js';
 
 const b64 = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -49,6 +55,25 @@ async function tester() {
   if (data?.abonnes === 0) return 'Aucun appareil abonné côté serveur : désactive puis réactive.';
   return data?.erreurs?.[0] ? 'Envoi refusé : ' + data.erreurs[0].slice(0, 160) : 'Rien n\'a été envoyé.';
 }
+
+/** Période et « déjà fait » des rappels de l'appli (colonnes du, au, fait_le de commun_rappels) */
+export const rappels = {
+  async fait(id, jusquau = jourLocal()) {
+    if (!CONFIG.modules.push || !navigator.onLine) return;
+    const deja = local.lire('rappels-fait', {});
+    if (deja[id] && deja[id] >= jusquau) return;          // déjà signalé : pas de requête inutile
+    const { error } = await sb.from('commun_rappels').update({ fait_le: jusquau }).eq('appli', ID).eq('rappel', id);
+    if (!error) local.ecrire('rappels-fait', { ...deja, [id]: jusquau });
+  },
+  async periode(du = null, au = null) {
+    if (!CONFIG.modules.push) return;
+    const avant = local.lire('rappels-periode', {});
+    local.ecrire('rappels-periode', { du, au });
+    if (!navigator.onLine || (avant.du === du && avant.au === au && avant.envoye)) return;
+    const { error } = await sb.from('commun_rappels').update({ du, au }).eq('appli', ID);
+    if (!error) local.ecrire('rappels-periode', { du, au, envoye: true });
+  },
+};
 
 /** Bloc « Notifications » de la page Réglages */
 export async function blocPush(el) {
@@ -103,7 +128,9 @@ export async function blocPush(el) {
       </div>
     </li>`).join('');
 
-  const ligne = r => ({ appli: ID, rappel: r.id, titre: r.titre, texte: r.texte, url: r.page ? './#' + r.page : './', heure: r.heure, jours: r.jours, actif: r.actif, fuseau: fuseau() });
+  const periode = local.lire('rappels-periode', {});
+  const ligne = r => ({ appli: ID, rappel: r.id, titre: r.titre, texte: r.texte, url: r.page ? './#' + r.page : './', heure: r.heure, jours: r.jours, actif: r.actif, fuseau: fuseau(),
+    du: periode.du ?? r.du ?? null, au: periode.au ?? r.au ?? null });
   async function enregistrerTout() {
     if (!etat.length) return;
     const { error } = await sb.from('commun_rappels').upsert(etat.map(ligne), { onConflict: 'user_id,appli,rappel' });

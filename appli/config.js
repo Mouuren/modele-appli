@@ -70,6 +70,8 @@ const CONFIG = {
   // ---------- Rappels (si modules.push) ----------
   // Proposés dans Réglages, où chacun peut être activé et son heure changée.
   // jours : 1 = lundi … 7 = dimanche. Les heures sont arrondies au quart d'heure.
+  // du / au (facultatifs, AAAA-MM-JJ) : période d'envoi. Une page peut aussi la régler avec ctx.rappels.periode(du, au)
+  // et éviter un rappel inutile avec ctx.rappels.fait(id) (socle 1.1).
   rappels: [
     // { id: 'soir', titre: 'Petit point du soir', texte: 'Deux minutes pour noter ta journée ?', heure: '19:00', jours: [1, 2, 3, 4, 5], page: 'notes' },
   ],

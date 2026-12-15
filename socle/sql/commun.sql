@@ -1,5 +1,5 @@
 -- ============================================================
--- commun.sql : tables et réglages partagés par TOUTES les applis (socle 1.0.0)
+-- commun.sql : tables et réglages partagés par TOUTES les applis (socle 1.1.0)
 -- À lancer UNE fois dans Supabase → SQL Editor. Peut être relancé sans risque.
 -- Ne touche à aucune table d'Allure ni d'Intrigue : tout ce qui est créé ici commence par commun_.
 -- ============================================================
@@ -42,6 +42,11 @@ create table if not exists commun_rappels (
   maj_le timestamptz default now(),
   primary key (user_id, appli, rappel)
 );
+-- Socle 1.1 : période d'envoi (du, au) et « déjà fait » (pas d'envoi jusqu'à fait_le inclus)
+alter table commun_rappels
+  add column if not exists du date,
+  add column if not exists au date,
+  add column if not exists fait_le date;
 
 -- Anti-doublons : un rappel n'est envoyé qu'une fois par jour. Seul le serveur y accède.
 create table if not exists commun_push_envoyes (
@@ -98,14 +103,22 @@ grant all on commun_profil, commun_push_abonnements, commun_rappels, commun_push
 grant usage, select on all sequences in schema public to authenticated, service_role;
 
 -- ===== Planificateur : la fonction « push » toutes les 15 minutes =====
--- AVANT de lancer : remplace TON-PROJET par l'identifiant de ton projet (le début de l'URL Supabase)
--- et TON_CRON_SECRET par le secret CRON_SECRET déjà utilisé par Allure.
--- Pour le retrouver : « select command from cron.job; » montre la commande d'Allure, avec le secret dedans.
--- Relancer cette commande met simplement à jour la tâche (même nom).
-select cron.schedule('commun-push', '*/15 * * * *', $$
-  select net.http_post(
-    url := 'https://TON-PROJET.supabase.co/functions/v1/push',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', 'TON_CRON_SECRET'),
-    body := '{}'::jsonb
-  );
-$$);
+-- Remplace TON-PROJET par l'identifiant du projet (le début de l'URL Supabase).
+-- Le secret CRON_SECRET est repris tout seul dans la tâche d'Allure déjà en place.
+-- Relancer ce bloc met simplement à jour la tâche (même nom).
+do $do$
+declare secret text;
+begin
+  select substring(command from $re$x-cron-secret["']?\s*[,:]\s*["']([^"']+)$re$) into secret
+  from cron.job where command like '%x-cron-secret%' limit 1;
+  if secret is null then
+    raise exception 'Secret introuvable : aucune tâche avec x-cron-secret dans cron.job. Remplace ce bloc par la commande avec le secret écrit en clair.';
+  end if;
+  perform cron.schedule('commun-push', '*/15 * * * *', format($cmd$
+    select net.http_post(
+      url := 'https://TON-PROJET.supabase.co/functions/v1/push',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', %L),
+      body := '{}'::jsonb
+    );
+  $cmd$, secret));
+end $do$;

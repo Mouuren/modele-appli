@@ -29,7 +29,7 @@ index.html, sw.js ← socle aussi
 
 Le projet Supabase est celui d'Allure et d'Intrigue : rien à créer.
 
-1. **SQL commun** : Supabase → SQL Editor → coller `socle/sql/commun.sql`. Avant de lancer, remplacer en bas `TON-PROJET` (début de l'URL Supabase) et `TON_CRON_SECRET` (le même qu'Allure : la commande `select command from cron.job;` le montre). Lancer.
+1. **SQL commun** : Supabase → SQL Editor → coller `socle/sql/commun.sql`, remplacer en bas `TON-PROJET` par le début de l'URL Supabase, lancer. Le secret du planificateur est repris tout seul dans la tâche d'Allure.
 2. **Fonction push** : Supabase → Edge Functions → Deploy a new function → Via Editor. Nom : `push`. Coller `socle/supabase/functions/push/index.ts`. Dans ses réglages, **désactiver « Verify JWT »** (le planificateur l'appelle sans connexion, il est protégé par CRON_SECRET). Les secrets VAPID et CRON_SECRET existent déjà grâce à Allure.
 3. **Inscriptions fermées** : Authentication → Sign In / Providers → décocher « Allow new users to sign up ». Normalement déjà fait pour Allure.
 4. **Adresses autorisées** (pour « Mot de passe oublié ») : Authentication → URL Configuration → Redirect URLs → ajouter `https://mouuren.github.io/**`.
@@ -61,7 +61,7 @@ export async function afficher(el, ctx) {
 export function rafraichir() { … }   // facultatif : appelé au retour au premier plan et après une synchro
 ```
 
-`ctx` contient : `donnees(table)` (lister, lire, ajouter, modifier, supprimer), `parametres` (lire, ecrire), `usage.action()`, `sb` (client Supabase), `utilisateur`, `entete` (zone à droite du titre), `lien` (paramètres après `#page?`), `aller(id)`, `toast(texte)`, `echapper(texte)`, `icone(nom)`, `config`.
+`ctx` contient : `donnees(table)` (lister, lire, ajouter, modifier, supprimer), `parametres` (lire, ecrire), `usage.action()`, `rappels` (fait, periode : voir socle/push.js), `sb` (client Supabase), `utilisateur`, `entete` (zone à droite du titre), `lien` (paramètres après `#page?`), `aller(id)`, `toast(texte)`, `echapper(texte)`, `icone(nom)`, `config`.
 Les composants (boutons, cartes, listes, fenêtres…) sont ceux du design system : voir son catalogue.
 
 ## Livrer une nouvelle version
@@ -73,6 +73,8 @@ Les composants (boutons, cartes, listes, fenêtres…) sont ceux du design syste
 ## Mettre à jour le socle
 
 Remplacer `socle/`, `outils/`, `index.html` et `sw.js` par ceux de la nouvelle version de modele-appli. Ne jamais toucher à `appli/`, où sont les clés et la config. Voir `socle/VERSION.md`.
+
+Passage de 1.0 à 1.1 (une seule fois pour toutes les applis) : lancer `socle/sql/maj-1.1.sql` dans le SQL Editor, puis redéployer la fonction `push` avec le nouveau `socle/supabase/functions/push/index.ts`.
 
 ## Règles du projet (rappel)
 

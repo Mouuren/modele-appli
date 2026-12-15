@@ -5,12 +5,13 @@
    Une page = un fichier de appli/pages/ qui exporte :
      export async function afficher(el, ctx) { … }   // el : la zone de la page, ctx : les outils ci-dessous
      export function quitter() { … }                  // facultatif : appelé quand on change de page
-   ctx = { config, sb, donnees, parametres, usage, utilisateur, entete, lien, aller, table, echapper, icone, toast }
+   ctx = { config, sb, donnees, parametres, usage, rappels, utilisateur, entete, lien, aller, table, echapper, icone, toast }
    (lien = paramètres de l'adresse : #partage?code=abc → ctx.lien.get('code')) */
 import { CONFIG, ID, sb, configuree, table, echapper, icone, local } from './base.js';
 import { donnees, parametres, synchroniser, enAttente, oublier } from './donnees.js';
 import { usage, demarrerUsage, envoyer as envoyerUsage } from './usage.js';
 import * as pageReglages from './reglages.js';
+import { rappels } from './push.js';
 
 const ds = window.ds;
 const M = CONFIG.modules;
@@ -164,7 +165,7 @@ addEventListener('scroll', () => document.querySelector('.titre-page')?.classLis
 
 function ctx(entete) {
   return {
-    config: CONFIG, sb, donnees, parametres, usage, utilisateur, entete, table, echapper, icone,
+    config: CONFIG, sb, donnees, parametres, usage, rappels, utilisateur, entete, table, echapper, icone,
     lien: lienParams(), toast: ds.toast, aller: id => { location.hash = id; }, deconnecter,
   };
 }

@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Fonction Supabase « push » : notifications de TOUTES les applis faites avec modele-appli (socle 1.0.0).
+// Fonction Supabase « push » : notifications de TOUTES les applis faites avec modele-appli (socle 1.1.0).
 // À déployer une seule fois. Secrets utilisés (déjà créés pour Allure) :
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET
 // Appels possibles :
@@ -74,6 +74,8 @@ Deno.serve(async (req) => {
     const loc = local(maintenant, r.fuseau);
     const debut = enMinutes(r.heure.slice(0, 5));
     if (!r.jours.includes(loc.jour) || loc.minutes < debut || loc.minutes >= debut + PAS) continue;
+    // Socle 1.1 : hors de la période choisie, ou déjà fait (dates AAAA-MM-JJ, comparables comme du texte)
+    if ((r.du && loc.date < r.du) || (r.au && loc.date > r.au) || (r.fait_le && r.fait_le >= loc.date)) continue;
     // clé unique par jour : si le planificateur passe deux fois, le rappel ne part qu'une fois
     const { error: deja } = await admin.from('commun_push_envoyes').insert({ user_id: r.user_id, appli: r.appli, rappel: r.rappel, cle: loc.date });
     if (deja) continue;
